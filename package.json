@@ -1,0 +1,27 @@
+{
+  "name": "robotics-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Electronics, Embedded Systems, IoT & Robotics — LMS + Hardware E-Commerce Monorepo",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@robotics-platform/api",
+    "dev:web": "npm run dev --workspace=@robotics-platform/web",
+    "build:shared": "npm run build --workspace=@robotics-platform/shared",
+    "build:api": "npm run build --workspace=@robotics-platform/api",
+    "build:web": "npm run build --workspace=@robotics-platform/web",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "typecheck": "npm run build:shared && npm run typecheck --workspace=@robotics-platform/api && npm run typecheck --workspace=@robotics-platform/web",
+    "start:api": "npm run start --workspace=@robotics-platform/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
