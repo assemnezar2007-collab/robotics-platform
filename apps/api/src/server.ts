@@ -1,39 +1,34 @@
 import { createApp } from './app.js';
+import { loadEnv } from './config/env.js';
+import { createLogger } from './logger/logger.js';
 
-const DEFAULT_PORT = 4000;
-
-function resolvePort(rawPort: string | undefined): number {
-  if (rawPort === undefined || rawPort.trim() === '') {
-    return DEFAULT_PORT;
-  }
-
-  const trimmed = rawPort.trim();
-  if (!/^[1-9]\d*$/.test(trimmed)) {
-    throw new Error(`Invalid PORT environment variable: "${rawPort}"`);
-  }
-
-  const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 65535) {
-    throw new Error(`Invalid PORT environment variable: "${rawPort}"`);
-  }
-
-  return parsed;
+let env;
+try {
+  env = loadEnv();
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
+  process.exit(1);
 }
 
-const port = resolvePort(process.env.PORT);
-const app = createApp();
+const logger = createLogger(env);
+const app = createApp({ env, logger });
 
-const server = app.listen(port, () => {
-  console.log(`API server listening on http://localhost:${port}`);
+const server = app.listen(env.port, () => {
+  logger.info(
+    { port: env.port, nodeEnv: env.nodeEnv },
+    `API server listening on http://localhost:${env.port}`
+  );
 });
 
 function shutdown(signal: NodeJS.Signals): void {
-  console.log(`Received ${signal}. Shutting down API server...`);
+  logger.info({ signal }, 'Received shutdown signal; closing API server');
   server.close((err) => {
     if (err) {
-      console.error('Error while closing HTTP server:', err);
+      logger.error({ err }, 'Error while closing HTTP server');
       process.exit(1);
     }
+    logger.info('API server closed cleanly');
     process.exit(0);
   });
 }

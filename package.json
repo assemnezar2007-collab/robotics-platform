@@ -19,6 +19,7 @@
     "build:web": "npm run build --workspace=@robotics-platform/web",
     "build": "npm run build:shared && npm run build:api && npm run build:web",
     "typecheck": "npm run build:shared && npm run typecheck --workspace=@robotics-platform/api && npm run typecheck --workspace=@robotics-platform/web",
+    "test:api": "npm run test --workspace=@robotics-platform/api",
     "start:api": "npm run start --workspace=@robotics-platform/api"
   },
   "devDependencies": {
