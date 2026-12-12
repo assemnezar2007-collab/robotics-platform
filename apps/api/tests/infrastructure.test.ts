@@ -6,10 +6,44 @@ import { z } from 'zod';
 import { API_ERROR_CODES } from '@robotics-platform/shared';
 import { createApp } from '../src/app.js';
 import { parseEnv, type AppEnv } from '../src/config/env.js';
+import type { RedisClientLike } from '../src/config/redis.js';
 import { ApplicationError, NotFoundError } from '../src/errors/index.js';
 import { createLogger } from '../src/logger/logger.js';
 import { validateRequest } from '../src/middleware/validate.middleware.js';
 import { sendSuccess } from '../src/types/api-response.js';
+
+function createUnitTestRedisStub(): RedisClientLike {
+  const counts = new Map<string, number>();
+  const stub: RedisClientLike = {
+    status: 'ready',
+    async connect() {},
+    async ping() {
+      return 'PONG';
+    },
+    async quit() {
+      return 'OK';
+    },
+    disconnect() {},
+    async call(command, ...args) {
+      const cmd = command.toUpperCase();
+      if (cmd === 'SCRIPT') {
+        return 'stub-sha1';
+      }
+      if (cmd === 'EVALSHA') {
+        const key = String(args[2] ?? 'k');
+        const windowMs = Number(args[3] ?? 60_000);
+        const next = (counts.get(key) ?? 0) + 1;
+        counts.set(key, next);
+        return [next, windowMs];
+      }
+      return 'OK';
+    },
+    on() {
+      return stub;
+    },
+  };
+  return stub;
+}
 
 async function withServer<T>(
   app: ReturnType<typeof createApp>,
@@ -33,6 +67,20 @@ async function withServer<T>(
   }
 }
 
+const VALID_PROD_ENV = {
+  NODE_ENV: 'production',
+  PORT: '8080',
+  LOG_LEVEL: 'warn',
+  CORS_ORIGINS: 'https://app.example.com, https://admin.example.com',
+  TRUST_PROXY: 'true',
+  MONGODB_URI: 'mongodb+srv://cluster.example.net/robotics_platform',
+  REDIS_URL: 'rediss://cache.example.net:6380',
+  APP_WEB_URL: 'https://app.example.com',
+  JWT_ACCESS_SECRET: 'a-very-strong-production-secret-key-at-least-32-chars',
+  SMTP_HOST: 'smtp.example.net',
+  SMTP_PORT: '587',
+};
+
 describe('Environment configuration (parseEnv)', () => {
   test('provides safe defaults in development', () => {
     const env = parseEnv({});
@@ -44,18 +92,25 @@ describe('Environment configuration (parseEnv)', () => {
       'http://127.0.0.1:5173',
     ]);
     assert.equal(env.trustProxy, false);
+    assert.equal(
+      env.mongodbUri,
+      'mongodb://127.0.0.1:27017/robotics_platform?replicaSet=rs0&directConnection=true'
+    );
+    assert.equal(env.redisUrl, 'redis://127.0.0.1:6379');
+    assert.equal(env.appWebUrl, 'http://localhost:5173');
+    assert.equal(env.usingDefaultJwtSecret, true);
+    assert.equal(env.jwtAccessTtl, '15m');
+    assert.equal(env.refreshTokenTtlDays, 7);
+    assert.equal(env.refreshFamilyMaxDays, 30);
+    assert.equal(env.cookieSameSite, 'lax');
+    assert.equal(env.smtpHost, '127.0.0.1');
+    assert.equal(env.smtpPort, 1025);
     assert.equal(env.isDevelopment, true);
     assert.equal(env.isProduction, false);
   });
 
   test('accepts valid explicit production configuration', () => {
-    const env = parseEnv({
-      NODE_ENV: 'production',
-      PORT: '8080',
-      LOG_LEVEL: 'warn',
-      CORS_ORIGINS: 'https://app.example.com, https://admin.example.com',
-      TRUST_PROXY: 'true',
-    });
+    const env = parseEnv(VALID_PROD_ENV);
     assert.equal(env.nodeEnv, 'production');
     assert.equal(env.port, 8080);
     assert.equal(env.logLevel, 'warn');
@@ -64,6 +119,8 @@ describe('Environment configuration (parseEnv)', () => {
       'https://admin.example.com',
     ]);
     assert.equal(env.trustProxy, true);
+    assert.equal(env.usingDefaultJwtSecret, false);
+    assert.equal(env.smtpPort, 587);
     assert.equal(env.isProduction, true);
   });
 
@@ -84,20 +141,63 @@ describe('Environment configuration (parseEnv)', () => {
 
   test('requires explicit non-wildcard CORS_ORIGINS in production', () => {
     assert.throws(
-      () => parseEnv({ NODE_ENV: 'production' }),
+      () => parseEnv({ ...VALID_PROD_ENV, CORS_ORIGINS: '' }),
       /CORS_ORIGINS is required in production/
     );
     assert.throws(
-      () => parseEnv({ NODE_ENV: 'production', CORS_ORIGINS: '*' }),
+      () => parseEnv({ ...VALID_PROD_ENV, CORS_ORIGINS: '*' }),
       /Wildcard "\*" is not permitted/
     );
     assert.throws(
       () =>
         parseEnv({
-          NODE_ENV: 'production',
+          ...VALID_PROD_ENV,
           CORS_ORIGINS: 'https://app.example.com/some-path',
         }),
       /Invalid origin in CORS_ORIGINS/
+    );
+  });
+
+  test('validates MONGODB_URI, REDIS_URL, JWT_ACCESS_SECRET, SMTP, and refresh TTL bounds', () => {
+    assert.throws(
+      () => parseEnv({ ...VALID_PROD_ENV, MONGODB_URI: '' }),
+      /MONGODB_URI is required in production/
+    );
+    assert.throws(
+      () => parseEnv({ MONGODB_URI: 'http://127.0.0.1:27017/db' }),
+      /MONGODB_URI must be a valid mongodb/
+    );
+    assert.throws(
+      () => parseEnv({ ...VALID_PROD_ENV, REDIS_URL: '' }),
+      /REDIS_URL is required in production/
+    );
+    assert.throws(
+      () => parseEnv({ REDIS_URL: 'http://127.0.0.1:6379' }),
+      /REDIS_URL must be a valid redis/
+    );
+    assert.throws(
+      () => parseEnv({ ...VALID_PROD_ENV, JWT_ACCESS_SECRET: '' }),
+      /JWT_ACCESS_SECRET is required in production/
+    );
+    assert.throws(
+      () => parseEnv({ JWT_ACCESS_SECRET: 'too-short-secret' }),
+      /JWT_ACCESS_SECRET must be at least 32 characters/
+    );
+    assert.throws(
+      () =>
+        parseEnv({
+          REFRESH_TOKEN_TTL_DAYS: '30',
+          REFRESH_FAMILY_MAX_DAYS: '7',
+        }),
+      /REFRESH_FAMILY_MAX_DAYS must be greater than or equal/
+    );
+    assert.throws(
+      () => parseEnv({ SMTP_PORT: '70000' }),
+      /SMTP_PORT must be a valid integer/
+    );
+    assert.throws(
+      () => parseEnv({ SMTP_USER: 'only-user' }),
+      /SMTP_USER and SMTP_PASS/
     );
   });
 });
@@ -144,7 +244,7 @@ describe('Structured logger redaction', () => {
 
 describe('HTTP infrastructure, security headers, CORS, errors, and validation', () => {
   const prodEnv: AppEnv = parseEnv({
-    NODE_ENV: 'production',
+    ...VALID_PROD_ENV,
     LOG_LEVEL: 'silent',
     CORS_ORIGINS: 'https://app.example.com',
   });
@@ -225,8 +325,12 @@ describe('HTTP infrastructure, security headers, CORS, errors, and validation', 
   });
 
   test('handles 404, operational ApplicationError, malformed JSON, and prod vs dev stack traces', async () => {
+    const unitRedis = createUnitTestRedisStub();
     const prodApp = createApp({
       env: prodEnv,
+      rateLimit: {
+        getRedisClient: () => unitRedis,
+      },
       registerRoutes(app) {
         app.get('/api/v1/_test/custom-error', () => {
           throw new ApplicationError('Custom conflict', 409, 'TEST_CONFLICT');
@@ -309,8 +413,12 @@ describe('HTTP infrastructure, security headers, CORS, errors, and validation', 
   });
 
   test('validates body, params, and query cleanly via Zod middleware (Express 5 compatible)', async () => {
+    const unitRedis = createUnitTestRedisStub();
     const app = createApp({
       env: prodEnv,
+      rateLimit: {
+        getRedisClient: () => unitRedis,
+      },
       registerRoutes(expressApp) {
         expressApp.post(
           '/api/v1/_test/echo/:id',

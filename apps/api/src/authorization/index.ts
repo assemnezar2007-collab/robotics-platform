@@ -1,0 +1,27 @@
+export {
+  createAuthContext,
+  createAuthContextFromClaims,
+  hasAllPermissions,
+  hasAnyPermission,
+  hasAnyRole,
+  isAssignableRole,
+  isKnownPermission,
+  validateAuthContext,
+  type AuthContext,
+  type AuthContextInput,
+} from './auth-context.js';
+export {
+  allPolicies,
+  anyPolicy,
+  evaluateAccess,
+  requireOwnershipOrAnyPermission,
+  requireResourceAttribute,
+  type AbacEvaluationContext,
+  type AbacPolicy,
+  type AbacPolicyDecision,
+  type AccessEvaluationInput,
+  type AccessEvaluationResult,
+  type AuthorizationEnvironment,
+  type AuthorizationResource,
+  type AuthorizationSubject,
+} from './abac.js';

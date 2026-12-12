@@ -1,3 +1,5 @@
+import type { AuthContext } from '../authorization/auth-context.js';
+
 export interface ValidatedRequestData {
   body?: unknown;
   params?: unknown;
@@ -9,6 +11,7 @@ declare global {
     interface Request {
       requestId?: string;
       validated?: ValidatedRequestData;
+      auth?: AuthContext;
     }
   }
 }

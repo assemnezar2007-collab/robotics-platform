@@ -3,9 +3,13 @@ import {
   SERVICE_HEALTH_STATUS,
   type HealthCheckResponse,
 } from '@robotics-platform/shared';
-import { createV1Router } from './v1/index.js';
+import { createV1Router, type V1RouterOptions } from './v1/index.js';
 
-export function createApiRouter(): Router {
+export interface ApiRouterOptions {
+  v1?: V1RouterOptions;
+}
+
+export function createApiRouter(options: ApiRouterOptions = {}): Router {
   const router = Router();
 
   // Preserved top-level health endpoint for backward compatibility
@@ -18,7 +22,7 @@ export function createApiRouter(): Router {
   });
 
   // Versioned API surface (/api/v1/...)
-  router.use('/v1', createV1Router());
+  router.use('/v1', createV1Router(options.v1));
 
   return router;
 }
