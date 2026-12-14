@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import './styles/index.css';
+import './i18n';
 import { App } from './App';
+import { loadExternalFonts } from './lib/fonts';
 
 const rootElement = document.getElementById('root');
 
@@ -11,5 +14,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 );
+
+queueMicrotask(() => {
+  loadExternalFonts();
+});
