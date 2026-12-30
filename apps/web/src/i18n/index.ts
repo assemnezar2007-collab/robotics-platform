@@ -5,15 +5,25 @@ import {
   type PreferredLanguage,
 } from '@robotics-platform/shared';
 import { accountAr } from './locales/ar/account';
+import { adminOpsAr } from './locales/ar/admin-ops';
+import { assessmentsAr } from './locales/ar/assessments';
 import { authAr } from './locales/ar/auth';
+import { catalogAr } from './locales/ar/catalog';
+import { commerceAr } from './locales/ar/commerce';
 import { commonAr } from './locales/ar/common';
 import { errorsAr } from './locales/ar/errors';
+import { lmsAr } from './locales/ar/lms';
 import { navigationAr } from './locales/ar/navigation';
 import { validationAr } from './locales/ar/validation';
 import { accountEn } from './locales/en/account';
+import { adminOpsEn } from './locales/en/admin-ops';
+import { assessmentsEn } from './locales/en/assessments';
 import { authEn } from './locales/en/auth';
+import { catalogEn } from './locales/en/catalog';
+import { commerceEn } from './locales/en/commerce';
 import { commonEn } from './locales/en/common';
 import { errorsEn } from './locales/en/errors';
+import { lmsEn } from './locales/en/lms';
 import { navigationEn } from './locales/en/navigation';
 import { validationEn } from './locales/en/validation';
 
@@ -27,6 +37,11 @@ export const I18N_NAMESPACES = [
   'navigation',
   'errors',
   'validation',
+  'catalog',
+  'lms',
+  'commerce',
+  'assessments',
+  'adminOps',
 ] as const;
 
 export type I18nNamespace = (typeof I18N_NAMESPACES)[number];
@@ -40,6 +55,11 @@ export const resources = {
     navigation: navigationAr,
     errors: errorsAr,
     validation: validationAr,
+    catalog: catalogAr,
+    lms: lmsAr,
+    commerce: commerceAr,
+    assessments: assessmentsAr,
+    adminOps: adminOpsAr,
   },
   en: {
     common: commonEn,
@@ -48,6 +68,11 @@ export const resources = {
     navigation: navigationEn,
     errors: errorsEn,
     validation: validationEn,
+    catalog: catalogEn,
+    lms: lmsEn,
+    commerce: commerceEn,
+    assessments: assessmentsEn,
+    adminOps: adminOpsEn,
   },
 } as const;
 

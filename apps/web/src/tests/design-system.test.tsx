@@ -763,7 +763,7 @@ describe('Design system primitives and accessibility', () => {
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'بنية هندسية حديثة للتعلم العملي ومتجر الإلكترونيات',
+      'من أول دائرة إلكترونية... إلى بناء عالم ذكي.',
     );
 
     await user.click(screen.getByRole('button', { name: 'Switch to English' }));
@@ -774,7 +774,7 @@ describe('Design system primitives and accessibility', () => {
     });
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Modern Engineering Foundation for Hands-On Learning & Hardware Commerce',
+      'From Your First Circuit... to Building a Smart World.',
     );
 
     expect(consoleErrorSpy).not.toHaveBeenCalled();

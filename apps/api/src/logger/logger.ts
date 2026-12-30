@@ -1,7 +1,7 @@
 import pino, { type DestinationStream, type Logger } from 'pino';
 import type { AppEnv } from '../config/env.js';
 
-const REDACTED_PATHS = [
+export const REDACTED_PATHS = [
   'password',
   '*.password',
   'currentPassword',
@@ -20,6 +20,10 @@ const REDACTED_PATHS = [
   '*.refreshToken',
   'secret',
   '*.secret',
+  'hmacSecret',
+  '*.hmacSecret',
+  'webhookSecret',
+  '*.webhookSecret',
   'jwtAccessSecret',
   '*.jwtAccessSecret',
   'seedAdminPassword',
@@ -28,6 +32,24 @@ const REDACTED_PATHS = [
   '*.SEED_ADMIN_PASSWORD',
   'apiKey',
   '*.apiKey',
+  'paymobApiKey',
+  '*.paymobApiKey',
+  'paymobHmacSecret',
+  '*.paymobHmacSecret',
+  'fawrySecurityKey',
+  '*.fawrySecurityKey',
+  'bunnyApiKey',
+  '*.bunnyApiKey',
+  'bunnyTokenAuthKey',
+  '*.bunnyTokenAuthKey',
+  'tokenAuthKey',
+  '*.tokenAuthKey',
+  's3SecretAccessKey',
+  '*.s3SecretAccessKey',
+  'smtpPass',
+  '*.smtpPass',
+  'SMTP_PASS',
+  '*.SMTP_PASS',
   'authorization',
   '*.authorization',
   'cookie',
@@ -35,9 +57,16 @@ const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["set-cookie"]',
+  'res.headers["set-cookie"]',
+  'req.headers["x-webhook-signature"]',
+  'req.headers["x-paymob-hmac"]',
+  'req.headers["x-mock-payment-signature"]',
   'headers.authorization',
   'headers.cookie',
   'headers["set-cookie"]',
+  'headers["x-webhook-signature"]',
+  'headers["x-paymob-hmac"]',
+  'headers["x-mock-payment-signature"]',
 ];
 
 export type AppLogger = Logger;

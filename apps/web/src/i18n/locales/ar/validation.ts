@@ -10,4 +10,7 @@ export const validationAr = {
   maxLength: 'يجب ألا يتجاوز النص {{max}} حرفاً.',
   invalidLanguage: 'يرجى اختيار لغة مدعومة.',
   invalidToken: 'رمز التحقق غير صالح.',
+  passwordMustDiffer: 'يجب أن تختلف كلمة المرور الجديدة عن كلمة المرور الحالية.',
+  invalidUrl: 'يرجى إدخال رابط صحيح يبدأ بـ http:// أو https://.',
+  invalidNumber: 'يرجى إدخال قيمة رقمية صحيحة.',
 } as const;

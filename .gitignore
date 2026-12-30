@@ -35,3 +35,12 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local development media/storage directories
+apps/api/.local-videos/
+apps/api/.local-storage/
+apps/api/.uploads/
+
+# Unrelated sibling directories (never commit into robotics-platform repo)
+ai-study-hub/
+eclinpath-hematology-atlas/

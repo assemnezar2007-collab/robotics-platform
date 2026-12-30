@@ -16,15 +16,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-brand-600 text-white shadow-xs hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-300',
+    'bg-brand-500 text-white shadow-xs hover:bg-brand-600 active:bg-brand-700 disabled:bg-brand-300',
   secondary:
-    'bg-surface-dark text-white shadow-xs hover:bg-slate-800 active:bg-slate-950 disabled:bg-slate-400',
+    'bg-surface-dark text-white shadow-xs hover:bg-stone-800 active:bg-stone-950 disabled:bg-stone-400',
   outline:
-    'border border-border-strong bg-surface-elevated text-ink hover:bg-surface-subtle active:bg-slate-200 disabled:text-ink-muted',
+    'border border-border-strong bg-surface-elevated text-ink hover:bg-surface-subtle active:bg-stone-200 disabled:text-ink-muted',
   ghost:
-    'bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink active:bg-slate-200 disabled:text-ink-muted',
+    'bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink active:bg-stone-200 disabled:text-ink-muted',
   danger:
-    'bg-danger-600 text-white shadow-xs hover:bg-danger-700 active:bg-danger-800 disabled:bg-rose-300',
+    'bg-danger-600 text-white shadow-xs hover:bg-danger-700 active:bg-danger-800 disabled:bg-red-300',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -58,7 +58,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-semibold transition-colors cursor-pointer select-none',
+        'rp-btn-kinetic inline-flex items-center justify-center font-semibold cursor-pointer select-none',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600',
         'disabled:cursor-not-allowed disabled:opacity-65',
         VARIANT_CLASSES[variant],

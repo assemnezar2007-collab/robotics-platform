@@ -14,6 +14,8 @@ export interface ServerLifecycleDeps {
   connectRedis?: () => Promise<unknown>;
   disconnectRedis?: () => Promise<void>;
   createHttpServer: () => Server;
+  onStart?: () => void;
+  onStop?: () => void;
   host?: string;
   shutdownTimeoutMs?: number;
 }
@@ -116,6 +118,8 @@ export function createServerLifecycle(
     connectRedis,
     disconnectRedis,
     createHttpServer,
+    onStart,
+    onStop,
     host,
     shutdownTimeoutMs = DEFAULT_SHUTDOWN_TIMEOUT_MS,
   } = deps;
@@ -223,6 +227,8 @@ export function createServerLifecycle(
           `API server listening on http://${host ?? 'localhost'}:${env.port}`
         );
 
+        onStart?.();
+
         return listeningServer;
       } catch (error) {
         if (shutdownPromise !== null) {
@@ -273,7 +279,8 @@ export function createServerLifecycle(
         }
       }
 
-      // 1. Stop accepting new HTTP traffic and let in-flight requests drain first.
+      // 1. Stop background workers & stop accepting new HTTP traffic first.
+      onStop?.();
       if (server !== null) {
         const activeServer = server;
         server = null;

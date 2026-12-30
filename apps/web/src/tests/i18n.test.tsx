@@ -46,7 +46,7 @@ function getValueByPath(root: Record<string, unknown>, path: string): unknown {
 }
 
 describe('i18n foundation and RTL/LTR direction management', () => {
-  it('maintains 100% recursive key parity across all 6 namespaces for ar and en', () => {
+  it('maintains 100% recursive key parity across all namespaces for ar and en', () => {
     expect(I18N_NAMESPACES).toEqual([
       'common',
       'auth',
@@ -54,6 +54,11 @@ describe('i18n foundation and RTL/LTR direction management', () => {
       'navigation',
       'errors',
       'validation',
+      'catalog',
+      'lms',
+      'commerce',
+      'assessments',
+      'adminOps',
     ]);
 
     for (const namespace of I18N_NAMESPACES) {

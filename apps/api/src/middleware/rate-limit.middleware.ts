@@ -458,6 +458,10 @@ export function createGeneralApiRateLimiter(
     namespace: 'api:general',
     windowMs: 15 * 60 * 1_000,
     limit: 100,
+    skip: (req) => {
+      const path = (req.originalUrl.split('?')[0] ?? req.path).trim();
+      return path.startsWith('/api/v1/webhooks/');
+    },
     ...deps,
   });
 }

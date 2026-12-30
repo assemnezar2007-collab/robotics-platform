@@ -108,3 +108,30 @@ export function createAuthenticateMiddleware(
     }
   };
 }
+
+/**
+ * Optional authentication middleware for public endpoints that expose additional
+ * privileges or enrollment/admin metadata when a valid Bearer token is present.
+ * Missing tokens proceed as anonymous guests; malformed/expired tokens proceed
+ * as guest rather than blocking public catalog reads.
+ */
+export function createOptionalAuthenticateMiddleware(
+  deps: AuthenticateMiddlewareDeps
+): RequestHandler {
+  const strictAuth = createAuthenticateMiddleware(deps);
+
+  return (req, res, next) => {
+    const token = extractBearerToken(req.header('authorization'));
+    if (token === null) {
+      next();
+      return;
+    }
+
+    strictAuth(req, res, (err?: unknown) => {
+      if (err) {
+        req.auth = undefined;
+      }
+      next();
+    });
+  };
+}

@@ -8,8 +8,10 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p tsconfig.tests.json --noEmit",
     "seed:admin": "tsx --conditions=@robotics-platform/source src/seeds/run-admin-seed.ts",
-    "test": "tsx --conditions=@robotics-platform/source --test tests/infrastructure.test.ts tests/database.test.ts tests/redis-health.test.ts tests/auth-foundation.test.ts tests/authorization-rate-limit-seed.test.ts tests/auth-lifecycle.test.ts tests/auth-security-remediation.test.ts"
+    "test:unit": "tsx --conditions=@robotics-platform/source --test tests/catalog-inventory.unit.test.ts tests/lms-core.unit.test.ts tests/commerce-payments.unit.test.ts tests/assessments.unit.test.ts tests/fulfillment-refunds.unit.test.ts tests/analytics-reports-settings.unit.test.ts tests/security-hardening.unit.test.ts",
+    "test": "tsx --conditions=@robotics-platform/source --test tests/infrastructure.test.ts tests/database.test.ts tests/redis-health.test.ts tests/auth-foundation.test.ts tests/authorization-rate-limit-seed.test.ts tests/auth-lifecycle.test.ts tests/auth-security-remediation.test.ts tests/catalog-inventory.unit.test.ts tests/catalog-inventory.integration.test.ts tests/lms-core.unit.test.ts tests/lms-core.integration.test.ts tests/commerce-payments.unit.test.ts tests/commerce-payments.integration.test.ts tests/assessments.unit.test.ts tests/assessments.integration.test.ts tests/fulfillment-refunds.unit.test.ts tests/fulfillment-refunds.integration.test.ts tests/analytics-reports-settings.unit.test.ts tests/analytics-reports-settings.integration.test.ts tests/security-hardening.unit.test.ts tests/index-audit.integration.test.ts tests/e2e-lifecycle.integration.test.ts"
   },
   "dependencies": {
     "@robotics-platform/shared": "0.1.0",

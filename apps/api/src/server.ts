@@ -12,7 +12,12 @@ import {
   sanitizeRedisErrorMessage,
 } from './config/redis.js';
 import { createLogger } from './logger/logger.js';
+import type { OrdersService } from './modules/orders/order.service.js';
 import { createServerLifecycle } from './server-lifecycle.js';
+import {
+  createReservationExpiryWorker,
+  type ReservationExpiryWorker,
+} from './workers/reservation-expiry.worker.js';
 
 let env: AppEnv;
 try {
@@ -31,6 +36,8 @@ if (env.usingDefaultJwtSecret && env.isDevelopment) {
   );
 }
 
+let reservationWorker: ReservationExpiryWorker | null = null;
+
 const lifecycle = createServerLifecycle({
   env,
   logger,
@@ -38,7 +45,23 @@ const lifecycle = createServerLifecycle({
   disconnectDb: () => disconnectDatabase(logger),
   connectRedis: () => connectRedisFromEnv(env, logger),
   disconnectRedis: () => disconnectRedis(logger),
-  createHttpServer: () => http.createServer(createApp({ env, logger })),
+  createHttpServer: () => {
+    const app = createApp({ env, logger });
+    const ordersService = app.locals.ordersService as OrdersService | undefined;
+    if (ordersService) {
+      reservationWorker = createReservationExpiryWorker({
+        ordersService,
+        logger,
+      });
+    }
+    return http.createServer(app);
+  },
+  onStart: () => {
+    reservationWorker?.start();
+  },
+  onStop: () => {
+    reservationWorker?.stop();
+  },
 });
 
 function handleSignal(signal: NodeJS.Signals): void {

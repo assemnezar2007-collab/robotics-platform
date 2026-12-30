@@ -1,6 +1,11 @@
 export { Alert, type AlertProps, type AlertVariant } from './Alert';
 export { Badge, type BadgeProps, type BadgeSize, type BadgeVariant } from './Badge';
 export {
+  Breadcrumbs,
+  type BreadcrumbItem,
+  type BreadcrumbsProps,
+} from './Breadcrumbs';
+export {
   Button,
   type ButtonProps,
   type ButtonSize,
@@ -17,6 +22,11 @@ export {
 } from './Card';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export {
+  DropdownMenu,
+  type DropdownMenuItem,
+  type DropdownMenuProps,
+} from './DropdownMenu';
+export {
   FormField,
   type FormFieldProps,
   type FormFieldRenderProps,
@@ -28,7 +38,12 @@ export {
   type LanguageSwitcherProps,
 } from './LanguageSwitcher';
 export { Modal, type ModalProps, type ModalSize } from './Modal';
+export { Pagination, type PaginationProps } from './Pagination';
+export { ScrollProgressBar } from './ScrollProgressBar';
+export { ScrollReveal, type ScrollRevealProps } from './ScrollReveal';
+export { SearchInput, type SearchInputProps } from './SearchInput';
 export { Select, type SelectOption, type SelectProps } from './Select';
+export { SpotlightCard, type SpotlightCardProps } from './SpotlightCard';
 export { Skeleton, type SkeletonProps, type SkeletonVariant } from './Skeleton';
 export { Spinner, type SpinnerProps, type SpinnerSize } from './Spinner';
 export {

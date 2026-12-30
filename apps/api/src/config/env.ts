@@ -50,6 +50,7 @@ export interface AppEnv {
   logLevel: LogLevel;
   corsOrigins: readonly string[];
   trustProxy: boolean;
+  trustProxyHops: number;
   mongodbUri: string;
   redisUrl: string;
   appWebUrl: string;
@@ -171,6 +172,7 @@ const rawEnvSchema = z
     LOG_LEVEL: z.enum(LOG_LEVEL_VALUES).optional(),
     CORS_ORIGINS: z.string().optional(),
     TRUST_PROXY: z.enum(['true', 'false']).optional(),
+    TRUST_PROXY_HOPS: z.string().optional(),
     MONGODB_URI: z.string().optional(),
     REDIS_URL: z.string().optional(),
     APP_WEB_URL: z.string().optional(),
@@ -239,6 +241,19 @@ const rawEnvSchema = z
             });
           }
         }
+      }
+    }
+
+    if (
+      raw.TRUST_PROXY_HOPS !== undefined &&
+      raw.TRUST_PROXY_HOPS.trim() !== ''
+    ) {
+      if (!isValidPositiveIntegerInRange(raw.TRUST_PROXY_HOPS, 1, 10)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['TRUST_PROXY_HOPS'],
+          message: 'TRUST_PROXY_HOPS must be an integer between 1 and 10',
+        });
       }
     }
 
@@ -407,6 +422,7 @@ export function parseEnv(rawInput: NodeJS.ProcessEnv): AppEnv {
     LOG_LEVEL: rawInput.LOG_LEVEL === '' ? undefined : rawInput.LOG_LEVEL,
     CORS_ORIGINS: rawInput.CORS_ORIGINS,
     TRUST_PROXY: rawInput.TRUST_PROXY === '' ? undefined : rawInput.TRUST_PROXY,
+    TRUST_PROXY_HOPS: rawInput.TRUST_PROXY_HOPS,
     MONGODB_URI: rawInput.MONGODB_URI,
     REDIS_URL: rawInput.REDIS_URL,
     APP_WEB_URL: rawInput.APP_WEB_URL,
@@ -458,6 +474,11 @@ export function parseEnv(rawInput: NodeJS.ProcessEnv): AppEnv {
       : [...DEFAULT_DEV_CORS_ORIGINS];
 
   const trustProxy = result.data.TRUST_PROXY === 'true';
+  const trustProxyHops = trustProxy
+    ? result.data.TRUST_PROXY_HOPS && result.data.TRUST_PROXY_HOPS.trim() !== ''
+      ? Number(result.data.TRUST_PROXY_HOPS.trim())
+      : 1
+    : 0;
 
   const mongodbUri =
     result.data.MONGODB_URI && result.data.MONGODB_URI.trim().length > 0
@@ -518,6 +539,7 @@ export function parseEnv(rawInput: NodeJS.ProcessEnv): AppEnv {
     logLevel,
     corsOrigins: Object.freeze(corsOrigins),
     trustProxy,
+    trustProxyHops,
     mongodbUri,
     redisUrl,
     appWebUrl,

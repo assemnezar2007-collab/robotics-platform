@@ -1,0 +1,110 @@
+name: CI — Robotics Platform Verification
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-unit:
+    name: Typecheck, Build, Shared, API Unit & Web Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Monorepo Typecheck (Source + API Tests)
+        run: npm run typecheck && npm run typecheck:tests --workspace=@robotics-platform/api
+
+      - name: Monorepo Production Build
+        run: npm run build
+
+      - name: Shared Contracts Tests
+        run: npm run test:shared
+
+      - name: API Unit & Security Hardening Tests
+        run: npm run test:unit --workspace=@robotics-platform/api
+
+      - name: Web Frontend Tests (RTL/LTR, RBAC, UI)
+        run: npm run test:web
+
+      - name: Dependency Security Audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+
+  api-integration:
+    name: API MongoDB Replica Set + Redis Integration & Index Audit
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Start MongoDB 8.0 Single-Node Replica Set (rs0)
+        run: |
+          set -euo pipefail
+          docker run -d --name mongo-rs0 -p 27017:27017 mongo:8.0 mongod --replSet rs0 --bind_ip_all
+          ping_ok=0
+          for i in $(seq 1 30); do
+            if docker exec mongo-rs0 mongosh --quiet --eval "quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)"; then
+              ping_ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ping_ok" -ne 1 ]; then
+            echo "MongoDB failed to respond to ping in time" >&2
+            docker logs mongo-rs0 >&2 || true
+            exit 1
+          fi
+          docker exec mongo-rs0 mongosh --quiet --eval 'rs.initiate({_id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }]})'
+          primary_ok=0
+          for i in $(seq 1 30); do
+            if docker exec mongo-rs0 mongosh --quiet --eval 'quit(db.adminCommand({ hello: 1 }).isWritablePrimary ? 0 : 1)'; then
+              primary_ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$primary_ok" -ne 1 ]; then
+            echo "MongoDB rs0 failed to elect a writable primary in time" >&2
+            docker logs mongo-rs0 >&2 || true
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared workspace
+        run: npm run build:shared
+
+      - name: Run full API Integration, Index Audit & E2E Lifecycle Suite
+        env:
+          NODE_ENV: test
+          MONGODB_URI: mongodb://127.0.0.1:27017/robotics_platform_ci?replicaSet=rs0&directConnection=true
+          REDIS_URL: redis://127.0.0.1:6379
+        run: npm run test:api

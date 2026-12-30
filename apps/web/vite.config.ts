@@ -22,6 +22,37 @@ export default defineConfig(({ command, mode }) => {
           },
         }
       : {}),
+    build: {
+      sourcemap: false,
+      target: 'es2022',
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('react-router') ||
+              id.includes('react-dom') ||
+              /[\\/]react[\\/]/.test(id)
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('@tanstack/react-query')) {
+              return 'vendor-query';
+            }
+            if (id.includes('i18next')) {
+              return 'vendor-i18n';
+            }
+            if (id.includes('lucide-react')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('zod')) {
+              return 'vendor-zod';
+            }
+            return 'vendor-misc';
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       ...(explicitApiBaseUrl

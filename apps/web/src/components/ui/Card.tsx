@@ -27,9 +27,17 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
   );
 }
 
-export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
+export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {
+  as?: 'h1' | 'h2' | 'h3' | 'h4';
+}
+
+export function CardTitle({
+  as: Heading = 'h3',
+  className,
+  ...props
+}: CardTitleProps) {
   return (
-    <h3
+    <Heading
       className={cn('text-lg font-bold tracking-tight text-ink', className)}
       {...props}
     />

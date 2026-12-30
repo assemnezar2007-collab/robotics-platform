@@ -10,4 +10,7 @@ export const validationEn = {
   maxLength: 'Must not exceed {{max}} characters.',
   invalidLanguage: 'Please select a supported language.',
   invalidToken: 'Verification token is invalid.',
+  passwordMustDiffer: 'New password must differ from your current password.',
+  invalidUrl: 'Please enter a valid http:// or https:// URL.',
+  invalidNumber: 'Please enter a valid numeric amount.',
 } as const;

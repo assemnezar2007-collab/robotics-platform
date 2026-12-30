@@ -22,6 +22,7 @@
     "test:shared": "npm run test --workspace=@robotics-platform/shared",
     "test:api": "npm run test --workspace=@robotics-platform/api",
     "test:web": "npm run test --workspace=@robotics-platform/web",
+    "test:e2e": "npm --prefix e2e test",
     "seed:admin": "npm run seed:admin --workspace=@robotics-platform/api",
     "start:api": "npm run start --workspace=@robotics-platform/api",
     "infra:up": "docker compose up -d",

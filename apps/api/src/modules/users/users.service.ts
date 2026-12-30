@@ -137,6 +137,37 @@ export class UsersService {
     await this.initPromise;
   }
 
+  async getUserContactSummary(
+    userId: string
+  ): Promise<{ email: string; fullName: string } | null> {
+    await this.ensureModelsReady();
+    const rec = await this.UserModel.findOne({
+      _id: new Types.ObjectId(userId),
+      deletedAt: null,
+    })
+      .select('email firstName lastName')
+      .lean<{ email: string; firstName: string; lastName: string } | null>()
+      .exec();
+    if (!rec) return null;
+    return {
+      email: rec.email,
+      fullName: `${rec.firstName} ${rec.lastName}`.trim(),
+    };
+  }
+
+  async getTotalUsersCount(): Promise<number> {
+    await this.ensureModelsReady();
+    return this.UserModel.countDocuments({ deletedAt: null }).exec();
+  }
+
+  async countUsersCreatedBetween(from: Date, to: Date): Promise<number> {
+    await this.ensureModelsReady();
+    return this.UserModel.countDocuments({
+      deletedAt: null,
+      createdAt: { $gte: from, $lt: to },
+    }).exec();
+  }
+
   // --- Self-Service Profile & Password ---
 
   async updateOwnProfile(

@@ -42,13 +42,13 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         {...restProps}
         aria-invalid={resolvedAriaInvalid}
         className={cn(
-          'block w-full h-10 appearance-none rounded-lg border bg-surface-elevated ps-3.5 pe-10 text-sm text-ink text-start',
+          'rp-select-clean block w-full h-10 appearance-none rounded-lg border bg-surface-elevated ps-3.5 pe-10 text-sm text-ink text-start leading-normal',
           'transition-colors cursor-pointer',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:border-brand-600',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:border-brand-500',
           'disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted',
           isInvalid
             ? 'border-danger-600 focus-visible:ring-danger-600 focus-visible:border-danger-600'
-            : 'border-border-strong hover:border-slate-400',
+            : 'border-border-strong hover:border-stone-400',
           className,
         )}
       >

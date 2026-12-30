@@ -1426,9 +1426,9 @@ describe('Stage F Security Remediation Integration Suite (isolated MongoDB Repli
     assert.equal(emailDigest.includes(targetEmail), false);
 
     // 1. Live Docker Redis test: independent namespaces + per-account digest throttling across different IPs
-    await connectRedis({ url: baseEnv.redisUrl, isProduction: false });
+    await connectRedis({ url: baseEnv.redisUrl });
     const redisClient = getRedisClient();
-    assert.ok(redisClient);
+    assert.ok(redisClient && redisClient.call);
 
     const trustProxyEnv = parseEnv({
       NODE_ENV: 'test',
@@ -1554,7 +1554,7 @@ describe('Stage F Security Remediation Integration Suite (isolated MongoDB Repli
         assert.equal(malformedBlocked.status, 429);
 
         // Verify Redis keys for this isolated prefix contain NO raw email addresses
-        const testKeys = (await redisClient.call(
+        const testKeys = (await redisClient.call!(
           'KEYS',
           `rl:${testPrefix}:*`
         )) as string[];
@@ -1568,12 +1568,12 @@ describe('Stage F Security Remediation Integration Suite (isolated MongoDB Repli
       });
     } finally {
       // Clean up ONLY our isolated test keys in Redis
-      const keysToClean = (await redisClient.call(
+      const keysToClean = (await redisClient.call!(
         'KEYS',
         `rl:${testPrefix}:*`
       )) as string[];
       if (keysToClean.length > 0) {
-        await redisClient.call('DEL', ...keysToClean);
+        await redisClient.call!('DEL', ...keysToClean);
       }
       await disconnectRedis();
     }
@@ -1966,9 +1966,9 @@ describe('Stage F Security Remediation Integration Suite (isolated MongoDB Repli
     const RefreshSessionModel = getRefreshSessionModel(mongoose.connection);
     const testPrefix = `m3prod_${randomUUID().slice(0, 8)}`;
 
-    await connectRedis({ url: baseEnv.redisUrl, isProduction: false });
+    await connectRedis({ url: baseEnv.redisUrl });
     const redisClient = getRedisClient();
-    assert.ok(redisClient);
+    assert.ok(redisClient && redisClient.call);
 
     const email = `m3.prod.${randomUUID().slice(0, 6)}@example.com`;
     const pass = 'ProdCsrfPass#2026';
@@ -2071,12 +2071,12 @@ describe('Stage F Security Remediation Integration Suite (isolated MongoDB Repli
         assert.equal(validOriginRes.status, 200);
       });
     } finally {
-      const keysToClean = (await redisClient.call(
+      const keysToClean = (await redisClient.call!(
         'KEYS',
         `rl:${testPrefix}:*`
       )) as string[];
       if (keysToClean.length > 0) {
-        await redisClient.call('DEL', ...keysToClean);
+        await redisClient.call!('DEL', ...keysToClean);
       }
       await disconnectRedis();
     }
