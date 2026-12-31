@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   Cpu,
   Lock,
+  MessageSquare,
   PlayCircle,
   ShoppingCart,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { PERMISSIONS } from '@robotics-platform/shared';
 import { resolveApiUrl } from '../../../api';
 import { useAuth } from '../../../auth';
 import { useAddCartItemMutation } from '../../commerce/hooks/use-commerce';
@@ -42,7 +44,7 @@ export function CourseDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { t, i18n } = useTranslation(['lms', 'commerce', 'common', 'errors']);
   const language = getCurrentLanguage(i18n);
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, hasAnyPermission } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
 
@@ -86,7 +88,10 @@ export function CourseDetailPage() {
   }
 
   const existingEnrollment = (enrollmentsQuery.data ?? []).find(
-    (e) => e.courseId === course.id,
+    (e) =>
+      e.courseId === course.id &&
+      (e.status === 'active' || e.status === 'completed') &&
+      (!e.expiresAt || new Date(e.expiresAt).getTime() > Date.now()),
   );
 
   const displayTitle =
@@ -115,6 +120,16 @@ export function CourseDetailPage() {
       });
     }
   };
+
+  const canEnterCourseCommunity = Boolean(
+    existingEnrollment ||
+      (user &&
+        (user.id === course.instructorId ||
+          hasAnyPermission([
+            PERMISSIONS.COURSES_UPDATE_ANY,
+            PERMISSIONS.ENROLLMENTS_READ_ANY,
+          ]))),
+  );
 
   const rawPreviewUrl = previewPlayback.data?.playbackUrl;
   const safePreviewUrl =
@@ -170,14 +185,23 @@ export function CourseDetailPage() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {existingEnrollment ? (
-                  <Link
-                    to={`/learn/${course.slug}`}
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
-                  >
-                    {existingEnrollment.progressPct > 0
-                      ? t('lms:detail.resumeLearning')
-                      : t('lms:detail.startLearning')}
-                  </Link>
+                  <>
+                    <Link
+                      to={`/learn/${course.slug}`}
+                      className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700"
+                    >
+                      {existingEnrollment.progressPct > 0
+                        ? t('lms:detail.resumeLearning')
+                        : t('lms:detail.startLearning')}
+                    </Link>
+                    <Link
+                      to={`/learn/${course.slug}?tab=community`}
+                      className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-4 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-100"
+                    >
+                      <MessageSquare aria-hidden="true" className="h-4 w-4" />
+                      <span>{t('lms:community.openCommunityCta')}</span>
+                    </Link>
+                  </>
                 ) : course.pricingType === 'free' ? (
                   isAuthenticated ? (
                     <Button
@@ -224,6 +248,24 @@ export function CourseDetailPage() {
                     {t('commerce:cart.addCourseToCart')}
                   </Button>
                 )}
+
+                {canEnterCourseCommunity && !existingEnrollment ? (
+                  <Link
+                    to={`/learn/${course.slug}?tab=community`}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-brand-300 bg-brand-50 px-4 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-100"
+                  >
+                    <MessageSquare aria-hidden="true" className="h-4 w-4" />
+                    <span>{t('lms:community.openCommunityCta')}</span>
+                  </Link>
+                ) : !canEnterCourseCommunity ? (
+                  <p className="flex items-start gap-2 rounded-lg border border-border bg-surface-subtle/60 p-2.5 text-xs leading-relaxed text-ink-secondary">
+                    <MessageSquare
+                      aria-hidden="true"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-600"
+                    />
+                    <span>{t('lms:community.lockedCourseHint')}</span>
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
           </div>

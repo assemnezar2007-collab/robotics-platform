@@ -25,6 +25,8 @@ export interface SignedDownloadRequest {
   storageKey: string;
   fileName?: string;
   expiresInSeconds?: number;
+  inline?: boolean;
+  mimeType?: string;
 }
 
 export interface SignedDownloadResult {
@@ -45,6 +47,8 @@ export interface VerifiedLocalDownloadToken {
   action: 'download';
   storageKey: string;
   fileName?: string;
+  inline?: boolean;
+  mimeType?: string;
   exp: number;
 }
 
@@ -57,4 +61,8 @@ export interface IStorageProvider {
     request: SignedDownloadRequest
   ): Promise<SignedDownloadResult>;
   deleteObject(storageKey: string): Promise<void>;
+  objectExists?(
+    storageKey: string,
+    visibility: StorageVisibility
+  ): Promise<boolean>;
 }

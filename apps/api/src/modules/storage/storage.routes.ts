@@ -108,6 +108,19 @@ const SAFE_INLINE_CONTENT_TYPES: Readonly<Record<string, string>> = {
   '.pdf': 'application/pdf',
 };
 
+const SAFE_PRIVATE_INLINE_MEDIA_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'video/mp4',
+  'video/webm',
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/wav',
+]);
+
 function matchesMagicBytes(mimeType: string, buf: Buffer): boolean {
   switch (mimeType.toLowerCase()) {
     case 'image/png':
@@ -129,6 +142,34 @@ function matchesMagicBytes(mimeType: string, buf: Buffer): boolean {
         buf.length >= 12 &&
         buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
         buf.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    case 'video/mp4':
+    case 'audio/mp4':
+      return (
+        buf.length >= 8 &&
+        buf.subarray(4, 8).toString('ascii') === 'ftyp'
+      );
+    case 'video/webm':
+    case 'audio/webm':
+      return (
+        buf.length >= 4 &&
+        buf[0] === 0x1a &&
+        buf[1] === 0x45 &&
+        buf[2] === 0xdf &&
+        buf[3] === 0xa3
+      );
+    case 'audio/ogg':
+      return buf.length >= 4 && buf.subarray(0, 4).toString('ascii') === 'OggS';
+    case 'audio/wav':
+      return (
+        buf.length >= 12 &&
+        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buf.subarray(8, 12).toString('ascii') === 'WAVE'
+      );
+    case 'audio/mpeg':
+      return (
+        (buf.length >= 3 && buf.subarray(0, 3).toString('ascii') === 'ID3') ||
+        (buf.length >= 2 && buf[0] === 0xff && (buf[1]! & 0xe0) === 0xe0)
       );
     case 'application/pdf':
       return buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
@@ -290,24 +331,158 @@ export function createStorageRouter(deps: StorageRouterDeps): Router {
       }
     );
 
-    router.get('/local/download/:token', async (req, res) => {
+function buildContentDisposition(
+  disposition: 'inline' | 'attachment',
+  rawName: string
+): string {
+  const cleaned = rawName.replace(/[\r\n\0-\x1f\x7f"\\]/g, '_').trim() || 'file';
+  const asciiFallback =
+    cleaned
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^\.+/, '')
+      .slice(0, 120) || 'file';
+  return `${disposition}; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(cleaned)}`;
+}
+
+type ParsedByteRange =
+  | { kind: 'ok'; start: number; end: number }
+  | { kind: 'unsatisfiable' }
+  | { kind: 'unsupported' };
+
+function parseByteRange(
+  rangeHeader: string,
+  totalLength: number
+): ParsedByteRange {
+  const trimmed = rangeHeader.trim();
+  if (!trimmed.toLowerCase().startsWith('bytes=')) {
+    return { kind: 'unsupported' };
+  }
+  const spec = trimmed.slice(6).trim();
+  // RFC 9110: multi-range requests fall back to full 200 response
+  if (spec.includes(',')) {
+    return { kind: 'unsupported' };
+  }
+  const match = /^(\d*)-(\d*)$/.exec(spec);
+  if (!match || totalLength <= 0) {
+    return { kind: 'unsatisfiable' };
+  }
+  const rawStart = match[1] ?? '';
+  const rawEnd = match[2] ?? '';
+  if (!rawStart && !rawEnd) {
+    return { kind: 'unsatisfiable' };
+  }
+
+  // Suffix range: bytes=-500 (last 500 bytes)
+  if (!rawStart && rawEnd) {
+    const suffixLen = Number(rawEnd);
+    if (!Number.isSafeInteger(suffixLen) || suffixLen <= 0) {
+      return { kind: 'unsatisfiable' };
+    }
+    const start = Math.max(0, totalLength - suffixLen);
+    return { kind: 'ok', start, end: totalLength - 1 };
+  }
+
+  const start = Number(rawStart);
+  const end = rawEnd
+    ? Math.min(Number(rawEnd), totalLength - 1)
+    : totalLength - 1;
+
+  if (
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(end) ||
+    start < 0 ||
+    start >= totalLength ||
+    start > end
+  ) {
+    return { kind: 'unsatisfiable' };
+  }
+
+  return { kind: 'ok', start, end };
+}
+
+    router.get('/local/download/:token', async (req, res, next) => {
       const token = String(req.params.token ?? '');
       const verified = storageProvider.verifyDownloadToken(token);
-      const data = await storageProvider.readObject(
+      const { size: totalLength } = await storageProvider.statObject(
         verified.storageKey,
         'private'
       );
 
-      const safeFileName = (verified.fileName ?? path.basename(verified.storageKey))
-        .replace(/["\\\r\n]/g, '_');
+      const rawFileName =
+        verified.fileName ?? path.basename(verified.storageKey);
 
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+
+      const requestedMime = verified.mimeType?.toLowerCase();
+      if (
+        verified.inline &&
+        requestedMime &&
+        SAFE_PRIVATE_INLINE_MEDIA_MIMES.has(requestedMime)
+      ) {
+        // Signed token-gated inline media may be embedded from a separate web origin
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('Content-Type', requestedMime);
+        res.setHeader(
+          'Content-Disposition',
+          buildContentDisposition('inline', rawFileName)
+        );
+        res.setHeader('Accept-Ranges', 'bytes');
+
+        const rangeHeader = req.header('range');
+        if (rangeHeader) {
+          const parsed = parseByteRange(rangeHeader, totalLength);
+          if (parsed.kind === 'unsatisfiable') {
+            res.setHeader('Content-Range', `bytes */${totalLength}`);
+            res.status(416).end();
+            return;
+          }
+          if (parsed.kind === 'ok') {
+            const { start, end } = parsed;
+            res.setHeader(
+              'Content-Range',
+              `bytes ${start}-${end}/${totalLength}`
+            );
+            res.setHeader('Content-Length', String(end - start + 1));
+            res.status(206);
+            const stream = storageProvider.createObjectReadStream(
+              verified.storageKey,
+              'private',
+              { start, end }
+            );
+            stream.on('error', next);
+            req.on('close', () => stream.destroy());
+            stream.pipe(res);
+            return;
+          }
+        }
+
+        res.setHeader('Content-Length', String(totalLength));
+        res.status(200);
+        const fullStream = storageProvider.createObjectReadStream(
+          verified.storageKey,
+          'private'
+        );
+        fullStream.on('error', next);
+        req.on('close', () => fullStream.destroy());
+        fullStream.pipe(res);
+        return;
+      }
+
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="${safeFileName}"`
+        buildContentDisposition('attachment', rawFileName)
       );
-      res.setHeader('Cache-Control', 'private, no-store');
-      res.status(200).send(data);
+      res.setHeader('Content-Length', String(totalLength));
+      res.status(200);
+      const attachmentStream = storageProvider.createObjectReadStream(
+        verified.storageKey,
+        'private'
+      );
+      attachmentStream.on('error', next);
+      req.on('close', () => attachmentStream.destroy());
+      attachmentStream.pipe(res);
     });
 
     router.get('/local/public/{*keyPath}', async (req, res) => {
@@ -324,11 +499,10 @@ export function createStorageRouter(deps: StorageRouterDeps): Router {
       if (safeInlineMime) {
         res.setHeader('Content-Type', safeInlineMime);
       } else {
-        const safeFileName = path.basename(storageKey).replace(/["\\\r\n]/g, '_');
         res.setHeader('Content-Type', 'application/octet-stream');
         res.setHeader(
           'Content-Disposition',
-          `attachment; filename="${safeFileName}"`
+          buildContentDisposition('attachment', path.basename(storageKey))
         );
       }
       res.status(200).send(data);

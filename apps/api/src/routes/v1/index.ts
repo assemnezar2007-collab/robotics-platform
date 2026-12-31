@@ -37,6 +37,10 @@ import {
   type AdminCouponsRouterDeps,
 } from '../../modules/coupons/coupon.routes.js';
 import {
+  createCourseCommunityRouter,
+  type CommunityRouterDeps,
+} from '../../modules/community/community.routes.js';
+import {
   createCoursesRouter,
   type CoursesRouterDeps,
 } from '../../modules/courses/course.routes.js';
@@ -135,6 +139,7 @@ export interface V1RouterOptions {
   inventory?: InventoryRouterDeps;
   storage?: StorageRouterDeps;
   courses?: CoursesRouterDeps;
+  community?: CommunityRouterDeps;
   sections?: SectionsRouterDeps;
   lessons?: LessonsRouterDeps;
   videos?: VideosRouterDeps;
@@ -196,6 +201,10 @@ export function createV1Router(options: V1RouterOptions = {}): Router {
 
   if (options.courses) {
     router.use('/courses', createCoursesRouter(options.courses));
+  }
+
+  if (options.community) {
+    router.use('/courses', createCourseCommunityRouter(options.community));
   }
 
   if (options.sections) {

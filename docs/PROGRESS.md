@@ -305,3 +305,17 @@
   - `npm audit --omit=dev`: `found 0 vulnerabilities`
 - **Independent QA Reviewer Verdict:** `APPROVED` (`062fb116-0c77-484b-85a3-d2720368cde3`).
 - **Roadmap Status:** **ALL 8 ROADMAP PHASES (Phases 0–8) COMPLETE & QA `APPROVED`!** Remaining pre-launch actions are purely external/operational HITL gates: (1) starting Docker Desktop / pushing to GitHub Actions to run live MongoDB Replica Set + Redis integration & Playwright E2E suites, and (2) completing commercial registration, tax card, banking terms verification, and merchant credentials for Paymob, Fawry, Bunny Stream, and S3 per `docs/runbooks/01-pre-production-commercial-and-merchant-onboarding.md`.
+
+### Increment 11 — 2026-12-31 (Per-Course Private Community Chat — Text, Images, Videos & Voice Notes)
+- **Slices Completed:**
+  - **Phase A (Shared Contracts):** Added `packages/shared/src/schemas/community.schema.ts` & `packages/shared/tests/community-contracts.test.ts` (strict Zod DTOs for upload intents, image/video/audio MIME & size ceilings, `SAFE_STORAGE_KEY_REGEX`, reply threading, cursor pagination, and PII-safe sender/member DTOs).
+  - **Phase B (Backend Community & Private Inline Media Streaming):** Added `apps/api/src/modules/community/` (`community-message.model.ts`, `community.service.ts`, `community.routes.ts`, `index.ts`), upgraded `LocalStorageProvider` & `storage.routes.ts` with magic-byte verification for MP4/WebM/OGG/MP3/M4A/WAV, RFC 5987 UTF-8 `Content-Disposition` (Arabic filename safe), RFC 9110 `Range` streaming (`206 Partial Content`, suffix ranges, `416`), quantized 2-minute signed inline URLs, dedicated `signedMediaDownloadLimiter` (600/15min), strict enrollment/instructor/admin isolation (`403 NOT_ENROLLED`), anti-IDOR storage key ownership + existence + reuse validation, idempotent soft-delete + private media cleanup + `AuditLog`, and unit tests (`apps/api/tests/community.unit.test.ts`).
+  - **Phase C (Frontend Course Community UI & Voice Notes):** Added `apps/web/src/features/community/` (`community.api.ts`, `use-community.ts`, `VoiceRecorderButton.tsx` with live `MediaRecorder` + unmount mic cleanup, `CourseCommunityPanel.tsx` with RTL/LTR chat room, reply threading, image lightbox, video/audio players with stable signed URLs, members roster, moderation delete dialog, and enrollment-locked gate), integrated into `CoursePlayerPage.tsx` (`?tab=community`) & `CourseDetailPage.tsx`, added 100% symmetric `ar`+`en` translations in `lms.ts`, cleared community cache on logout, and added Vitest UI tests (`apps/web/src/tests/course-community.test.tsx`).
+- **Verification Output:**
+  - `npm run typecheck`: PASS (`shared`, `api`, `web`)
+  - `npm run typecheck:tests --workspace=@robotics-platform/api`: PASS
+  - `npm run build`: PASS (`shared`, `api`, `web`)
+  - `npm run test:shared`: 26/26 PASS
+  - `npm run test:unit --workspace=@robotics-platform/api`: 35/35 PASS
+  - `npm run test:web`: 17 test files, 112/112 PASS
+- **Independent QA Reviewer Verdict:** `APPROVED` (`c79d9b5d-63ef-4577-b354-ce5010959628`, Round 2 after fixing all 5 blocking findings + non-blocking polish items).

@@ -32,6 +32,7 @@ import { CartService } from './modules/cart/cart.service.js';
 import { CategoriesController } from './modules/categories/category.controller.js';
 import { CategoriesService } from './modules/categories/category.service.js';
 import { CertificatesService } from './modules/certificates/certificate.service.js';
+import { CommunityService } from './modules/community/community.service.js';
 import { CouponsService } from './modules/coupons/coupon.service.js';
 import { CoursesService } from './modules/courses/course.service.js';
 import { EnrollmentsService } from './modules/enrollments/enrollment.service.js';
@@ -180,7 +181,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
             : {}),
           skip: (req) => {
             const p = (req.originalUrl.split('?')[0] ?? req.path).trim();
-            return p.startsWith('/api/v1/webhooks/');
+            return (
+              p.startsWith('/api/v1/webhooks/') ||
+              p.startsWith('/api/v1/storage/local/download/')
+            );
           },
           ...(options.rateLimit.maxMemoryFallbackEntries !== undefined
             ? {
@@ -208,6 +212,25 @@ export function createApp(options: CreateAppOptions = {}): Express {
     options.rateLimit?.onRedisUnavailable;
   const authNamespacePrefix =
     authRateLimitOpts?.namespacePrefix ?? authRateLimitOpts?.namespace;
+
+  // Dedicated generous limiter for cryptographically signed media downloads
+  // (images, voice notes, and HTTP 206 video range chunks) so playback never
+  // trips the 100 req / 15 min general API limiter while remaining DoS-bounded.
+  const signedMediaDownloadLimiter = createRateLimiter({
+    namespace: 'storage:signed-download',
+    windowMs: 15 * 60 * 1_000,
+    limit: 600,
+    env,
+    logger,
+    ...(sharedFailurePolicy !== undefined
+      ? { onRedisUnavailable: sharedFailurePolicy }
+      : {}),
+    ...(sharedRedisOverride !== undefined
+      ? { getRedisClient: sharedRedisOverride }
+      : {}),
+  });
+
+  app.use('/api/v1/storage/local/download', signedMediaDownloadLimiter);
 
   const authRateLimiters = createAuthOperationRateLimiters({
     env,
@@ -276,6 +299,36 @@ export function createApp(options: CreateAppOptions = {}): Express {
     namespace: 'api:reports:export',
     windowMs: 15 * 60 * 1_000,
     limit: options.operationalRateLimit?.reportExportLimit ?? 20,
+    env,
+    logger,
+    skipHealthChecks: false,
+    ...(sharedFailurePolicy !== undefined
+      ? { onRedisUnavailable: sharedFailurePolicy }
+      : {}),
+    ...(sharedRedisOverride !== undefined
+      ? { getRedisClient: sharedRedisOverride }
+      : {}),
+  });
+
+  const communityMessageLimiter = createRateLimiter({
+    namespace: 'api:community:message',
+    windowMs: 60 * 1_000,
+    limit: 30,
+    env,
+    logger,
+    skipHealthChecks: false,
+    ...(sharedFailurePolicy !== undefined
+      ? { onRedisUnavailable: sharedFailurePolicy }
+      : {}),
+    ...(sharedRedisOverride !== undefined
+      ? { getRedisClient: sharedRedisOverride }
+      : {}),
+  });
+
+  const communityUploadLimiter = createRateLimiter({
+    namespace: 'api:community:upload',
+    windowMs: 5 * 60 * 1_000,
+    limit: 30,
     env,
     logger,
     skipHealthChecks: false,
@@ -621,6 +674,16 @@ export function createApp(options: CreateAppOptions = {}): Express {
       : {}),
   });
 
+  const communityService = new CommunityService({
+    coursesService,
+    enrollmentsService,
+    storageProvider,
+    auditService,
+    ...(options.connection !== undefined
+      ? { connection: options.connection }
+      : {}),
+  });
+
   app.locals.ordersService = ordersService;
   app.locals.analyticsService = analyticsService;
   app.locals.settingsService = settingsService;
@@ -680,6 +743,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
           enrollmentsService,
           authenticate,
           optionalAuthenticate,
+        },
+        community: {
+          communityService,
+          authenticate,
+          messageRateLimiter: communityMessageLimiter,
+          uploadRateLimiter: communityUploadLimiter,
         },
         sections: {
           sectionsService,

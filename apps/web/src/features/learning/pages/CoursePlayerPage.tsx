@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
+  BookOpen,
   CheckCircle2,
   Circle,
   Download,
   FileText,
+  MessageSquare,
   PlayCircle,
 } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { API_ERROR_CODES } from '@robotics-platform/shared';
 import { isApiClientError, resolveApiUrl } from '../../../api';
@@ -30,6 +32,7 @@ import { isSafeAssetUrl } from '../../../lib/safe-url';
 import { ROUTES } from '../../../app/router/routes.constants';
 import { AssignmentSubmissionPanel } from '../../assessments/components/AssignmentSubmissionPanel';
 import { QuizRunnerPanel } from '../../assessments/components/QuizRunnerPanel';
+import { CourseCommunityPanel } from '../../community/components/CourseCommunityPanel';
 import {
   useCourseDetailQuery,
   useLessonDetailQuery,
@@ -40,9 +43,22 @@ import {
 
 export function CoursePlayerPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { t, i18n } = useTranslation(['lms', 'common', 'errors', 'assessments']);
   const language = getCurrentLanguage(i18n);
   const { notify } = useToast();
+  const activeWorkspaceTab: 'lessons' | 'community' =
+    searchParams.get('tab') === 'community' ? 'community' : 'lessons';
+
+  const switchWorkspaceTab = (next: 'lessons' | 'community') => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === 'community') {
+      nextParams.set('tab', 'community');
+    } else {
+      nextParams.delete('tab');
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const courseQuery = useCourseDetailQuery(slug);
   const course = courseQuery.data;
@@ -144,9 +160,13 @@ export function CoursePlayerPage() {
     return set;
   }, [enrollmentQuery.data]);
 
-  const hasActiveEnrollment =
-    enrollmentQuery.data?.enrollment.status === 'active' ||
-    enrollmentQuery.data?.enrollment.status === 'completed';
+  const enrollment = enrollmentQuery.data?.enrollment;
+  const hasActiveEnrollment = Boolean(
+    enrollment &&
+      (enrollment.status === 'active' || enrollment.status === 'completed') &&
+      (!enrollment.expiresAt ||
+        new Date(enrollment.expiresAt).getTime() > Date.now()),
+  );
 
   const progressPct = enrollmentQuery.data?.enrollment.progressPct ?? 0;
 
@@ -282,7 +302,54 @@ export function CoursePlayerPage() {
         </div>
       </header>
 
-      <div className="rp-container flex-1 py-6">
+      <div className="rp-container flex-1 py-6 space-y-5">
+        {/* Workspace Switcher: Lessons vs Private Course Community */}
+        <div
+          role="tablist"
+          aria-label={displayCourseTitle}
+          className="inline-flex rounded-xl border border-border bg-surface-elevated p-1 shadow-2xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeWorkspaceTab === 'lessons'}
+            onClick={() => switchWorkspaceTab('lessons')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-colors cursor-pointer sm:text-sm ${
+              activeWorkspaceTab === 'lessons'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+            }`}
+          >
+            <BookOpen aria-hidden="true" className="h-4 w-4" />
+            <span>{t('lms:community.lessonsTab')}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeWorkspaceTab === 'community'}
+            onClick={() => switchWorkspaceTab('community')}
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-colors cursor-pointer sm:text-sm ${
+              activeWorkspaceTab === 'community'
+                ? 'bg-brand-600 text-white shadow-xs'
+                : 'text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+            }`}
+          >
+            <MessageSquare aria-hidden="true" className="h-4 w-4" />
+            <span>{t('lms:community.communityTab')}</span>
+          </button>
+        </div>
+
+        {activeWorkspaceTab === 'community' ? (
+          <main id="main-content" className="min-w-0">
+            <CourseCommunityPanel
+              courseId={course.id}
+              courseSlug={course.slug}
+              courseInstructorId={course.instructorId}
+              hasActiveEnrollment={hasActiveEnrollment}
+              enrollmentLoading={enrollmentQuery.isLoading}
+            />
+          </main>
+        ) : (
         <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
           <main id="main-content" className="min-w-0 space-y-6 text-start">
             {lessonDetailQuery.isLoading ? (
@@ -514,6 +581,7 @@ export function CoursePlayerPage() {
             </Card>
           </aside>
         </div>
+        )}
       </div>
     </div>
   );

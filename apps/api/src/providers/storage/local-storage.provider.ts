@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -174,12 +175,21 @@ export class LocalStorageProvider implements IStorageProvider {
       30,
       Math.min(request.expiresInSeconds ?? DEFAULT_DOWNLOAD_TTL_SEC, 600)
     );
-    const exp = Date.now() + ttlSec * 1000;
+    // Quantize inline media expirations into fixed 2-minute buckets so
+    // repeated message polls return identical signed URLs without resetting
+    // active <audio>/<video> playback or forcing image re-downloads.
+    const bucketMs = 120_000;
+    const exp =
+      request.inline && ttlSec >= 180
+        ? Math.floor(Date.now() / bucketMs) * bucketMs + ttlSec * 1000
+        : Date.now() + ttlSec * 1000;
 
     const tokenPayload: VerifiedLocalDownloadToken = {
       action: 'download',
       storageKey: safeKey,
       ...(request.fileName ? { fileName: request.fileName } : {}),
+      ...(request.inline ? { inline: true } : {}),
+      ...(request.mimeType ? { mimeType: request.mimeType } : {}),
       exp,
     };
 
@@ -232,6 +242,50 @@ export class LocalStorageProvider implements IStorageProvider {
       return await fs.readFile(diskPath);
     } catch {
       throw new NotFoundError('Stored object not found');
+    }
+  }
+
+  async statObject(
+    storageKey: string,
+    visibility: StorageVisibility
+  ): Promise<{ size: number }> {
+    const diskPath = this.resolveSafeDiskPath(storageKey, visibility);
+    try {
+      const stat = await fs.stat(diskPath);
+      if (!stat.isFile()) {
+        throw new NotFoundError('Stored object not found');
+      }
+      return { size: stat.size };
+    } catch (err) {
+      if (err instanceof NotFoundError) throw err;
+      throw new NotFoundError('Stored object not found');
+    }
+  }
+
+  createObjectReadStream(
+    storageKey: string,
+    visibility: StorageVisibility,
+    range?: { start: number; end: number }
+  ): fsSync.ReadStream {
+    const diskPath = this.resolveSafeDiskPath(storageKey, visibility);
+    return range
+      ? fsSync.createReadStream(diskPath, {
+          start: range.start,
+          end: range.end,
+        })
+      : fsSync.createReadStream(diskPath);
+  }
+
+  async objectExists(
+    storageKey: string,
+    visibility: StorageVisibility
+  ): Promise<boolean> {
+    const diskPath = this.resolveSafeDiskPath(storageKey, visibility);
+    try {
+      const stat = await fs.stat(diskPath);
+      return stat.isFile();
+    } catch {
+      return false;
     }
   }
 

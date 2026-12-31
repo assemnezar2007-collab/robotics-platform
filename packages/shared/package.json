@@ -16,7 +16,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --conditions=@robotics-platform/source --test tests/auth-contracts.test.ts tests/catalog-contracts.test.ts tests/lms-contracts.test.ts tests/commerce-contracts.test.ts tests/assessment-contracts.test.ts tests/admin-ops-contracts.test.ts"
+    "test": "tsx --conditions=@robotics-platform/source --test tests/auth-contracts.test.ts tests/catalog-contracts.test.ts tests/lms-contracts.test.ts tests/commerce-contracts.test.ts tests/assessment-contracts.test.ts tests/admin-ops-contracts.test.ts tests/community-contracts.test.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

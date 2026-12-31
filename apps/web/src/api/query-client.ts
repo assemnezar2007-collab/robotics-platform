@@ -108,6 +108,12 @@ export const QUERY_KEYS = {
     product: (productId: string, page?: number) =>
       ['reviews', 'product', productId, page ?? 1] as const,
   },
+  community: {
+    all: ['community'] as const,
+    messages: (courseId: string) =>
+      ['community', 'messages', courseId] as const,
+    members: (courseId: string) => ['community', 'members', courseId] as const,
+  },
   adminOps: {
     all: ['admin-ops'] as const,
     publicSettings: () => ['admin-ops', 'public-settings'] as const,
@@ -200,6 +206,7 @@ export function clearAuthenticatedQueryCache(queryClient: QueryClient): void {
   void queryClient.cancelQueries({ queryKey: QUERY_KEYS.assessments.all });
   void queryClient.cancelQueries({ queryKey: QUERY_KEYS.certificates.mine() });
   void queryClient.cancelQueries({ queryKey: QUERY_KEYS.adminOps.all });
+  void queryClient.cancelQueries({ queryKey: QUERY_KEYS.community.all });
   queryClient.removeQueries({ queryKey: QUERY_KEYS.auth.all });
   queryClient.removeQueries({ queryKey: QUERY_KEYS.account.all });
   queryClient.removeQueries({ queryKey: QUERY_KEYS.inventory.all });
@@ -211,4 +218,5 @@ export function clearAuthenticatedQueryCache(queryClient: QueryClient): void {
   queryClient.removeQueries({ queryKey: QUERY_KEYS.assessments.all });
   queryClient.removeQueries({ queryKey: QUERY_KEYS.certificates.mine() });
   queryClient.removeQueries({ queryKey: QUERY_KEYS.adminOps.all });
+  queryClient.removeQueries({ queryKey: QUERY_KEYS.community.all });
 }

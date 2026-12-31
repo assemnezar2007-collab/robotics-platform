@@ -460,7 +460,10 @@ export function createGeneralApiRateLimiter(
     limit: 100,
     skip: (req) => {
       const path = (req.originalUrl.split('?')[0] ?? req.path).trim();
-      return path.startsWith('/api/v1/webhooks/');
+      return (
+        path.startsWith('/api/v1/webhooks/') ||
+        path.startsWith('/api/v1/storage/local/download/')
+      );
     },
     ...deps,
   });
